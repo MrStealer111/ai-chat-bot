@@ -6,8 +6,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-TOKEN = os.getenv("TELEGRAM_TOKEN")
-API_KEY = os.getenv("GEMINI_API_KEY")
+TOKEN = os.getenv("8794866522:AAHOsvq_YUS7lWQ_6VylVWoPYz_h_FsvJsM")
+API_KEY = os.getenv("AIzaSyDMidYJ9y-Ords8D1F71C4JKXHBg9pRSuA")
 
 # Configure the generative model
 genai.configure(api_key=API_KEY)
