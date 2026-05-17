@@ -1,11 +1,15 @@
 import os
 import tempfile
 import glob
+import shutil
+import logging
 from telegram import Update
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, filters, ContextTypes
 import google.generativeai as genai
 from dotenv import load_dotenv
 import yt_dlp
+
+logger = logging.getLogger(__name__)
 
 load_dotenv()
 
@@ -60,12 +64,16 @@ async def music(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         }
 
         title = query
+        video_url = None
         with yt_dlp.YoutubeDL(ydl_opts_audio) as ydl:
             info = ydl.extract_info(f"ytsearch1:{query}", download=True)
             if info and 'entries' in info and info['entries']:
-                title = info['entries'][0].get('title', query)
+                entry = info['entries'][0]
+                title = entry.get('title', query)
+                video_url = entry.get('webpage_url') or entry.get('url')
             elif info and 'title' in info:
                 title = info.get('title', query)
+                video_url = info.get('webpage_url') or info.get('url')
 
         # Find the downloaded audio file
         audio_files = glob.glob(os.path.join(temp_dir, 'audio.*'))
@@ -77,19 +85,20 @@ async def music(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         if not audio_path and audio_files:
             audio_path = audio_files[0]
 
-        # Download video (mp4)
+        # Download video (mp4) using the URL from the first search
         ydl_opts_video = {
-            'format': 'best[filesize<50M]/best',
+            'format': 'best',
+            'max_filesize': 50 * 1024 * 1024,
             'outtmpl': os.path.join(temp_dir, 'video.%(ext)s'),
             'noplaylist': True,
-            'default_search': 'ytsearch',
             'merge_output_format': 'mp4',
             'quiet': True,
             'no_warnings': True,
         }
 
+        download_target = video_url if video_url else f"ytsearch1:{query}"
         with yt_dlp.YoutubeDL(ydl_opts_video) as ydl:
-            ydl.extract_info(f"ytsearch1:{query}", download=True)
+            ydl.extract_info(download_target, download=True)
 
         # Find the downloaded video file
         video_files = glob.glob(os.path.join(temp_dir, 'video.*'))
@@ -123,21 +132,17 @@ async def music(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         else:
             await update.message.reply_text("Could not download video. Please try another song.")
 
-        await status_message.delete()
-
     except Exception as e:
-        await update.message.reply_text(f"An error occurred: {str(e)}\nPlease try again with a different song.")
+        logging.exception("Error in /music command for query '%s'", query)
+        await update.message.reply_text("An error occurred while processing your request.\nPlease try again with a different song.")
 
     finally:
-        # Clean up temp files
-        for f in glob.glob(os.path.join(temp_dir, '*')):
-            try:
-                os.remove(f)
-            except OSError:
-                pass
+        # Clean up temp directory
+        shutil.rmtree(temp_dir, ignore_errors=True)
+        # Always delete the status message
         try:
-            os.rmdir(temp_dir)
-        except OSError:
+            await status_message.delete()
+        except Exception:
             pass
 
 # Build the application
