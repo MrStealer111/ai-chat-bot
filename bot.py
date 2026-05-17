@@ -5,14 +5,11 @@ import shutil
 import logging
 from telegram import Update
 from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
-from dotenv import load_dotenv
 import yt_dlp
 
 logger = logging.getLogger(__name__)
 
-load_dotenv()
-
-TOKEN = os.getenv("TELEGRAM_TOKEN")
+TOKEN = "8811103425:AAF2OxxOx9TPxCgWb5-osx4oCI-Ty78BUAE"
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     user_id = update.effective_user.first_name
